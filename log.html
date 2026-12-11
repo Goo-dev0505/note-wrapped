@@ -966,6 +966,29 @@ function parseCSV(text) {
     return Object.fromEntries(headers.map((h, i) => [h, vals[i] ?? ""]));
   });
 }
+// Optional public feed: snapshot_date,key,impression,page_view (no private fields).
+function readShelfMetrics(raw) {
+  const byKey = new Map();
+  const rows = parseCSV(raw).filter(r =>
+    /^\d{4}-\d{2}-\d{2}$/.test(r.snapshot_date || "") && /^n[0-9a-f]+$/i.test(r.key || ""));
+  const date = rows.reduce((latest, r) => r.snapshot_date > latest ? r.snapshot_date : latest, "");
+  const count = value => /^\d+$/.test(value || "") && Number.isSafeInteger(Number(value)) ? Number(value) : null;
+  for (const r of rows) {
+    if (r.snapshot_date === date) byKey.set(r.key, {
+      impression: count(r.impression),
+      pageView: count(r.page_view)
+    });
+  }
+  return { byKey, date };
+}
+function ShelfTraffic({ article: a }) {
+  const value = n => n == null ? "—" : n.toLocaleString("ja-JP");
+  return React.createElement("span", {
+    style: { display: "inline-flex", flexWrap: "wrap", gap: "4px 10px" }
+  }, [["旧View", a.pv], ["新View", a.impression], ["PV", a.pageView]].map(([label, n]) =>
+    React.createElement("span", { key: label, style: { whiteSpace: "nowrap" } },
+      React.createElement("small", { style: { color: "var(--mut)", marginRight: 3 } }, label), value(n))));
+}
 function useIsMobile() {
   const [v, setV] = useState(typeof window !== "undefined" ? window.innerWidth <= 640 : false);
   useEffect(() => {
@@ -1039,7 +1062,8 @@ function useNoteData() {
     // note新ダッシュボード（2026-09-08刷新）由来のファネル指標。
     // 旧「ビュー」はnote本体で非表示になり照合不能になったため、KPIと成長チャートの主系列はこちらを使う。
     // 取得できない場合は旧ビューにフォールバックするので、このファイルが無くても画面は壊れない。
-    fetchData("funnel_cumulative_public.csv").catch(() => "")]).then(([dailyRaw, rankRaw, trendRaw, follRaw, qualityRaw, eyecatchRaw, funnelCumRaw]) => {
+    fetchData("funnel_cumulative_public.csv").catch(() => ""),
+    fetchData("article_metrics_public.csv").catch(() => "")]).then(([dailyRaw, rankRaw, trendRaw, follRaw, qualityRaw, eyecatchRaw, funnelCumRaw, articleMetricsRaw]) => {
       if (!alive) return;
       const daily = parseCSV(dailyRaw),
         ranking = parseCSV(rankRaw),
@@ -1060,6 +1084,7 @@ function useNoteData() {
       }
       const qualityUrlMap = {};
       let qualityShelf = [];
+      const shelfMetrics = readShelfMetrics(articleMetricsRaw);
       if (qualityRaw) {
         const qrows = parseCSV(qualityRaw);
         qrows.forEach(r => {
@@ -1086,6 +1111,8 @@ function useNoteData() {
             url: key ? `https://note.com/ktcrs1107/n/${key}` : null,
             img: eyecatchMap[key] || null,
             pv,
+            impression: shelfMetrics.byKey.get(key)?.impression ?? null,
+            pageView: shelfMetrics.byKey.get(key)?.pageView ?? null,
             sk,
             skRate,
             quality,
@@ -1334,6 +1361,7 @@ function useNoteData() {
         worst3: null,
         skiRate,
         qualityShelf,
+        shelfMetricsDate: shelfMetrics.date,
         articleList: null,
         hiddenGems: null,
         articlesLoaded: false,
@@ -1776,19 +1804,7 @@ function ShelfCard({
       fontFamily: "var(--fd)",
       lineHeight: 1
     }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 12,
-      color: "var(--text2)"
-    }
-  }, a.pv.toLocaleString(), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 9,
-      fontFamily: "var(--fs)",
-      color: "var(--faint)",
-      marginLeft: 3
-    }
-  }, "PV")), /*#__PURE__*/React.createElement("span", {
+  }, React.createElement(ShelfTraffic, { article: a }), /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 12,
       color: OR
@@ -1928,19 +1944,7 @@ function TodayPick({
       fontFamily: "var(--fd)",
       lineHeight: 1
     }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 15,
-      color: "var(--text2)"
-    }
-  }, a.pv.toLocaleString(), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 10,
-      fontFamily: "var(--fs)",
-      color: "var(--faint)",
-      marginLeft: 4
-    }
-  }, "PV")), /*#__PURE__*/React.createElement("span", {
+  }, React.createElement(ShelfTraffic, { article: a }), /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 15,
       color: "var(--text2)"
@@ -2410,19 +2414,7 @@ function BookPreview({
       lineHeight: 1,
       marginBottom: sticky && a.url ? 12 : 0
     }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 13,
-      color: "var(--text2)"
-    }
-  }, a.pv.toLocaleString(), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: 9,
-      fontFamily: "var(--fs)",
-      color: "var(--faint)",
-      marginLeft: 3
-    }
-  }, "PV")), /*#__PURE__*/React.createElement("span", {
+  }, React.createElement(ShelfTraffic, { article: a }), /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 13,
       color: "var(--text2)"
@@ -2550,7 +2542,10 @@ function ArticleListPage({
       color: "var(--muted2)",
       marginBottom: 24
     }
-  }, shelf ? `${shelf.length}冊が並んでる。棚を端から端まで、さんぽするように。` : `本棚を準備中… ${data?.articlesProgress || 0}%`), todayPick && /*#__PURE__*/React.createElement(TodayPick, {
+  }, shelf ? `${shelf.length}冊が並んでる。棚を端から端まで、さんぽするように。` : `本棚を準備中… ${data?.articlesProgress || 0}%`), shelf && React.createElement("p", {
+    style: { fontSize: 12, color: "var(--mut)", marginTop: -12, marginBottom: 20 }
+  }, "新View＝表示回数（Imp）／PV＝開かれた回数。— は未取得。スキ率・質スコアは旧Viewベース。",
+  data.shelfMetricsDate ? ` 新指標集計日：${data.shelfMetricsDate}` : ""), todayPick && /*#__PURE__*/React.createElement(TodayPick, {
     a: todayPick,
     isMobile: isMobile
   }), /*#__PURE__*/React.createElement("input", {
