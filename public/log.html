@@ -985,7 +985,7 @@ function ShelfTraffic({ article: a }) {
   const value = n => n == null ? "—" : n.toLocaleString("ja-JP");
   return React.createElement("span", {
     style: { display: "inline-flex", flexWrap: "wrap", gap: "4px 10px" }
-  }, [["旧View", a.pv], ["新View", a.impression], ["PV", a.pageView]].map(([label, n]) =>
+  }, [["旧View", a.pv], ["IMP", a.impression], ["PV", a.pageView]].map(([label, n]) =>
     React.createElement("span", { key: label, style: { whiteSpace: "nowrap" } },
       React.createElement("small", { style: { color: "var(--mut)", marginRight: 3 } }, label), value(n))));
 }
@@ -2544,7 +2544,7 @@ function ArticleListPage({
     }
   }, shelf ? `${shelf.length}冊が並んでる。棚を端から端まで、さんぽするように。` : `本棚を準備中… ${data?.articlesProgress || 0}%`), shelf && React.createElement("p", {
     style: { fontSize: 12, color: "var(--mut)", marginTop: -12, marginBottom: 20 }
-  }, "新View＝表示回数（Imp）／PV＝開かれた回数。— は未取得。スキ率・質スコアは旧Viewベース。",
+  }, "IMP＝表示回数／PV＝開かれた回数。— は未取得。スキ率・質スコアは旧Viewベース。",
   data.shelfMetricsDate ? ` 新指標集計日：${data.shelfMetricsDate}` : ""), todayPick && /*#__PURE__*/React.createElement(TodayPick, {
     a: todayPick,
     isMobile: isMobile
@@ -4145,7 +4145,7 @@ function TopFiveSection({
       marginTop: -16,
       marginBottom: 18
     }
-  }, "※ 記事別の数値は旧ビュー基準（2026-09-08のnote刷新前の指標）。noteの新ダッシュボードのインプレッション／PVとは一致しません。"), waiting ? [1, 2, 3, 4, 5].map(i => /*#__PURE__*/React.createElement(Skeleton, {
+  }, "※ 記事別の数値は旧ビュー基準（2026-09-08のnote刷新前の指標）。noteの新ダッシュボードのIMP／PVとは一致しません。"), waiting ? [1, 2, 3, 4, 5].map(i => /*#__PURE__*/React.createElement(Skeleton, {
     key: i,
     w: "100%",
     h: 58,
@@ -4739,7 +4739,7 @@ function Dashboard({
   /* note\u65B0\u6307\u6A19\uFF08funnel\uFF09\u304C\u53D6\u308C\u3066\u3044\u308C\u3070\u30A4\u30F3\u30D7\u30EC\u30C3\u30B7\u30E7\u30F3\u3092\u3001
      \u53D6\u308C\u306A\u3051\u308C\u3070\u5F93\u6765\u3069\u304A\u308A\u7DCF\u8A18\u4E8B\u6570\u3092\u51FA\u3059 */
   data.hasFunnel ? /*#__PURE__*/React.createElement(KpiCard, {
-    label: "\u30A4\u30F3\u30D7\u30EC\u30C3\u30B7\u30E7\u30F3",
+    label: "IMP",
     value: data.totalIMP,
     diff: data.impDiff,
     color: BL,
